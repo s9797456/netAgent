@@ -8,7 +8,8 @@
     "start": "electron .",
     "collect:once": "node scripts/collect-once.js",
     "dist:mac": "electron-builder --mac dmg",
-    "dist:win": "electron-builder --win nsis"
+    "dist:win": "electron-builder --win nsis",
+    "dist:mac:adhoc": "bash scripts/dist-mac-adhoc.sh"
   },
   "devDependencies": {
     "electron": "^33.2.0",
@@ -31,7 +32,11 @@
         "dmg"
       ],
       "category": "public.app-category.utilities",
-      "identity": null
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist"
     },
     "win": {
       "target": [
@@ -46,7 +51,9 @@
     "dmg": {
       "title": "NetAgent ${version}"
     },
-    "electronDist": "node_modules/electron/dist"
+    "electronDist": "node_modules/electron/dist",
+    "afterPack": "scripts/after-pack.js",
+    "afterAllArtifactBuild": "scripts/after-all-artifact-build.js"
   },
   "author": {
     "name": "IT Ops",

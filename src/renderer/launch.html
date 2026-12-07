@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden;-webkit-user-select:none;user-select:none}
+  body{font:13px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif;color:#1d1d1f;
+    display:grid;place-items:center}
+  .card{width:300px;padding:22px 22px 18px;border-radius:20px;background:rgba(255,255,255,.92);
+    box-shadow:0 20px 60px -20px rgba(0,0,0,.35),0 0 0 .5px rgba(0,0,0,.08);
+    backdrop-filter:blur(20px);animation:in .4s cubic-bezier(.2,.8,.2,1)}
+  @keyframes in{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+  .logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#0071e3,#5ac8fa);
+    color:#fff;font-size:18px;font-weight:600;display:grid;place-items:center;margin-bottom:12px;
+    box-shadow:0 8px 18px -8px rgba(0,113,227,.7)}
+  h1{font-size:15px;margin:0;font-weight:600;letter-spacing:-.01em}
+  .sub{font-size:11px;color:#86868b;margin-top:3px;min-height:15px}
+  .bar{height:2px;background:#e5e5ea;border-radius:2px;margin-top:16px;overflow:hidden}
+  .fill{height:100%;width:0;background:#0071e3;border-radius:2px;transition:width .4s cubic-bezier(.2,.8,.2,1)}
+  .row{display:flex;justify-content:space-between;font-size:10px;color:#a1a1a6;margin-top:7px;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">N</div>
+  <h1>网络体检</h1>
+  <div class="sub" id="label">正在启动…</div>
+  <div class="bar"><div class="fill" id="fill"></div></div>
+  <div class="row"><span id="pct">0%</span><span>本地运行 · 不上传数据</span></div>
+</div>
+<script>
+  (function(){
+    var fill=document.getElementById('fill'), pct=document.getElementById('pct'), label=document.getElementById('label');
+    var cur=4;
+    function set(v,t){ cur=Math.max(cur,v); fill.style.width=Math.min(100,cur)+'%'; pct.textContent=Math.round(Math.min(100,cur))+'%'; if(t) label.textContent=t; }
+    set(4,'正在启动…');
+    var creep=setInterval(function(){ if(cur>=94) return; set(cur+(94-cur)*0.05); },320);
+    window.net.onBoot(function(d){ if(d&&typeof d.pct==='number') set(d.pct,d.label); });
+    window.addEventListener('beforeunload', function(){ clearInterval(creep); });
+  })();
+</script>
+</body>
+</html>

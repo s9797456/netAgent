@@ -1,0 +1,36 @@
+name: Bug 报告
+description: 采集、判定或界面异常
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: 请先移除日志中的真实 IP、MAC、主机名与公司域名。
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: Release 标签或 commit
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: 系统
+      options: [macOS Apple Silicon, macOS Intel, Windows 10/11, Linux]
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为
+      description: 附脱敏后的诊断包或错误信息
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤

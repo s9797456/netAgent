@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>网络体检</title>
+<style>
+  :root{
+    --bg:#f5f5f7; --card:#ffffff; --ink:#1d1d1f; --muted:#6e6e73; --faint:#86868b;
+    --line:rgba(0,0,0,.08); --line-strong:rgba(0,0,0,.12);
+    --accent:#0071e3; --accent-soft:#e8f2ff;
+    --ok:#1d9a4b; --warn:#b25000; --bad:#d70015;
+    --ok-soft:#eaf7ef; --warn-soft:#fff3e0; --bad-soft:#ffebe9;
+    --r:18px; --r-sm:12px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink); min-height:100vh;
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue","PingFang SC","Hiragino Sans GB",sans-serif;
+    -webkit-font-smoothing:antialiased; letter-spacing:-.006em;
+  }
+  body::before{
+    content:""; position:fixed; left:-10%; right:-10%; top:-24%; height:72vh; z-index:-1; pointer-events:none;
+    background:radial-gradient(50% 45% at 50% 30%, var(--aura, rgba(0,113,227,.16)) 0%, transparent 72%);
+    filter:blur(28px); animation:drift 18s ease-in-out infinite alternate;
+    transition:background 1.2s ease;
+  }
+  body[data-level="booting"]{--aura:rgba(0,113,227,.18)}
+  body[data-level="ok"]{--aura:rgba(52,199,89,.16)}
+  body[data-level="degraded"]{--aura:rgba(255,159,10,.17)}
+  body[data-level="down"]{--aura:rgba(255,59,48,.17)}
+  @keyframes drift{0%{transform:translateY(-2%) scale(1)}100%{transform:translateY(4%) scale(1.07)}}
+  body::after{
+    content:""; position:fixed; left:0; right:0; top:0; height:2px; z-index:30; opacity:0;
+    background:linear-gradient(90deg,transparent 1%,#0071e3 50%,transparent 99%);
+    background-size:45% 100%; background-repeat:no-repeat; transition:opacity .2s ease;
+  }
+  body[data-collecting="1"]::after{opacity:.95;animation:sweep 1.5s cubic-bezier(.45,0,.55,1) infinite}
+  @keyframes sweep{0%{background-position:-50% 0}100%{background-position:150% 0}}
+  body[data-level="booting"] .chain:empty::after{
+    content:"正在读取网络接口…"; display:block; width:100%; padding:26px 0; color:#86868b; font-size:12px;
+    animation:blink 1.8s ease-in-out infinite;
+  }
+  @keyframes blink{0%,100%{opacity:.45}50%{opacity:1}}
+  .app{max-width:1360px;margin:0 auto;padding:28px 28px 40px}
+  h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.02em}
+  header{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-bottom:26px}
+  .titles h1{font-size:28px;line-height:1.15}
+  .titles .sub{font-size:12.5px;color:var(--faint);margin-top:6px;max-width:640px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .grow{flex:1}
+  .status{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding-bottom:2px}
+  .dot{width:9px;height:9px;border-radius:50%;background:#c7c7cc;display:inline-block;flex:none}
+  .dot.ok{background:var(--ok)} .dot.degraded{background:#ff9f0a} .dot.down{background:#ff3b30}
+  .conf{font-size:11.5px;font-weight:400;color:var(--faint);margin-left:2px}
+  .meta{display:flex;gap:18px;font-size:11.5px;color:var(--faint);padding-bottom:3px;flex-wrap:wrap}
+  .meta b{color:var(--ink);font-weight:500}
+  .actions{display:flex;gap:8px;flex-wrap:wrap}
+  button{
+    font:inherit; font-size:13px; font-weight:500; color:var(--ink);
+    background:transparent; border:1px solid var(--line-strong); border-radius:980px;
+    padding:7px 15px; cursor:pointer; transition:background .18s ease, border-color .18s ease, transform .18s ease;
+  }
+  button:hover{background:rgba(0,0,0,.035)}
+  button:active{transform:scale(.985)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{background:#0062c4}
+  button.ghost{border-color:transparent;color:var(--accent);padding:7px 10px}
+  button.ghost:hover{background:var(--accent-soft)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin-bottom:14px}
+  .card h2{font-size:15px;display:flex;align-items:baseline;gap:10px;margin-bottom:14px}
+  .card h2 .hint{margin-left:auto;font-size:11.5px;color:var(--faint);font-weight:400;letter-spacing:0}
+  .grid2{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:14px;align-items:start}
+
+  /* 全链路 */
+  .chainWrap{position:relative}
+  .chain{display:flex;align-items:flex-start;overflow-x:auto;padding:12px 0 2px}
+  .cnode{flex:0 0 auto;width:96px;text-align:center;cursor:pointer;padding:4px 0;border-radius:12px;transition:background .18s ease}
+  .cnode:hover{background:#f5f5f7}
+  .cnode.sel{background:#f0f0f2}
+  .ring{
+    width:54px;height:54px;border-radius:50%;margin:0 auto 9px;display:grid;place-items:center;
+    font-size:15px;font-weight:600;border:1.5px solid #d2d2d7;background:#fff;color:#8e8e93;
+    transition:border-color .25s ease,color .25s ease,box-shadow .25s ease;
+  }
+  .cnode.ok .ring{border-color:var(--ok);color:var(--ok)}
+  .cnode.degraded .ring{border-color:#ff9f0a;color:var(--warn)}
+  .cnode.down .ring{border-color:#ff3b30;color:var(--bad);animation:breathe 2.2s ease-in-out infinite}
+  .cnode.unknown .ring{border-style:dashed;color:#a1a1a6}
+  .cn{font-size:12.5px;font-weight:600;letter-spacing:-.01em}
+  .cv{font-size:10.5px;color:var(--faint);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+  .clink{flex:1 1 40px;min-width:28px;height:1px;background:#d2d2d7;margin-top:31px;position:relative}
+  .clink.degraded{background:#ff9f0a} .clink.down{background:#ff3b30}
+  .clink .ms{position:absolute;top:-17px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--faint);white-space:nowrap;background:#fff;padding:0 4px;font-variant-numeric:tabular-nums}
+  @keyframes breathe{0%,100%{box-shadow:0 0 0 0 rgba(255,59,48,.18)}50%{box-shadow:0 0 0 8px rgba(255,59,48,0)}}
+  @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .chainDetail{margin-top:10px;border-top:1px solid var(--line);padding-top:10px;font-size:12px;display:none;color:var(--muted)}
+  .chainDetail.show{display:block;animation:rise .24s ease}
+  .hops{margin-top:10px;display:none}
+  .hops.show{display:block;animation:rise .28s ease}
+  .hop{display:grid;grid-template-columns:44px 1fr 60px;gap:8px;font-size:11px;padding:5px 0;border-bottom:1px solid var(--line)}
+  .hop:last-child{border-bottom:none}
+  .hop .ip{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .hop .bad{color:var(--bad)}
+  .mini{font-size:11px;color:var(--faint)}
+
+  /* 分段耗时 */
+  .wf{display:flex;flex-direction:column;gap:14px;padding-top:2px}
+  .wfRow{display:grid;grid-template-columns:58px 1fr 62px;align-items:center;gap:12px}
+  .wfName{font-size:11.5px;color:var(--muted)}
+  .wfTrack{height:6px;background:#f0f0f2;border-radius:99px;overflow:hidden}
+  .wfBar{height:100%;border-radius:99px;background:var(--accent);width:0;transition:width .75s cubic-bezier(.22,.8,.24,1)}
+  .wfBar.warn{background:#ff9f0a} .wfBar.bad{background:#ff3b30}
+  .wfBar.na{background:transparent}
+  .wfVal{font-size:10.5px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+
+  /* 结论 */
+  .verdict{display:flex;align-items:flex-start;gap:12px}
+  .verdict .vdot{width:10px;height:10px;border-radius:50%;background:#c7c7cc;margin-top:7px;flex:none}
+  .verdict.ok .vdot{background:var(--ok)} .verdict.degraded .vdot{background:#ff9f0a} .verdict.down .vdot{background:#ff3b30}
+  .vtitle{font-size:20px;font-weight:600;letter-spacing:-.02em;line-height:1.25}
+  .vsub{font-size:12.5px;color:var(--muted);margin-top:5px;line-height:1.55}
+  .chips{display:flex;flex-wrap:wrap;gap:14px;margin-top:16px}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted)}
+  .chip i{width:6px;height:6px;border-radius:50%;background:#c7c7cc}
+  .chip.ok i{background:var(--ok)} .chip.degraded i{background:#ff9f0a} .chip.down i{background:#ff3b30}
+  ol.evi{margin:6px 0 0;padding-left:18px;font-size:12px;color:#3a3a3c;line-height:1.65}
+  .faqItem{border-bottom:1px solid var(--line);padding:11px 0}
+  .faqItem:last-child{border-bottom:none;padding-bottom:2px}
+  .faqItem:first-child{padding-top:0}
+  .faqHead{display:flex;align-items:center;gap:8px;cursor:pointer}
+  .faqHead b{font-size:12.5px;font-weight:600}
+  .faqHead .arrow{font-size:10px;color:var(--faint);transition:transform .2s ease}
+  .faqItem.open .arrow{transform:rotate(90deg)}
+  .faqBody{display:none;margin-top:8px;font-size:12px;color:var(--muted);line-height:1.65}
+  .faqItem.open .faqBody{display:block;animation:rise .2s ease}
+  .faqBody p{margin:3px 0}
+  .faqBody ol{margin:4px 0;padding-left:18px}
+  .badge{font-size:10.5px;font-weight:500;color:var(--faint);white-space:nowrap}
+  .badge.ok{color:var(--ok)} .badge.degraded{color:var(--warn)} .badge.down{color:var(--bad)} .badge.unknown{color:var(--faint)}
+
+  /* Tabs */
+  .seg{display:inline-flex;background:#f0f0f2;border-radius:10px;padding:2px;margin-bottom:16px}
+  .seg button{border:none;background:transparent;border-radius:8px;padding:5px 14px;font-size:12px;color:var(--muted);font-weight:500}
+  .seg button:hover{background:transparent;color:var(--ink)}
+  .seg button.active{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .tabBody{animation:rise .22s ease;min-height:110px}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th{text-align:left;color:var(--faint);font-weight:500;font-size:10.5px;text-transform:none;padding:7px 8px;border-bottom:1px solid var(--line)}
+  td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  td.num{font-variant-numeric:tabular-nums;text-align:right}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;color:var(--muted)}
+  .iconBtn{border:none;background:transparent;color:var(--accent);font-size:11px;padding:2px 6px;border-radius:6px;cursor:pointer}
+  .iconBtn:hover{background:var(--accent-soft)}
+  .appRow{cursor:pointer}
+  .appRow:hover td{background:#fafafc}
+  .appDetail td{padding:0;background:#fafafc}
+  .appDetail .inner{padding:10px 14px;border-bottom:1px solid var(--line)}
+  .conn{display:grid;grid-template-columns:1fr 66px 84px 64px 28px;gap:8px;font-size:10.5px;padding:3px 0;align-items:center}
+  .conn .st{color:var(--muted)}
+  .logitem{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);font-size:12px}
+  .logitem:last-child{border-bottom:none}
+  .logitem .lt{flex:1;word-break:break-all;line-height:1.55}
+  .empty{font-size:12px;color:var(--faint);padding:6px 0}
+  .foot{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--faint);margin-top:8px}
+  select{font:inherit;font-size:12.5px;border:1px solid var(--line-strong);border-radius:8px;padding:5px 10px;background:#fff;color:var(--ink)}
+  textarea{width:100%;min-height:58px;border:1px solid var(--line-strong);border-radius:10px;padding:9px 11px;font:inherit;font-size:12.5px;background:#fff;color:var(--ink);resize:vertical}
+  .kv{display:grid;grid-template-columns:132px 1fr;gap:7px 14px;font-size:12px}
+  .kv .k{color:var(--faint)}
+  .kv .v{color:var(--ink);word-break:break-all;line-height:1.55}
+  .llmOut{margin-top:10px;white-space:pre-wrap;font-size:12px;line-height:1.65;color:#3a3a3c;background:#fafafc;border:1px solid var(--line);border-radius:12px;padding:12px;max-height:320px;overflow:auto;display:none}
+  .llmOut.show{display:block;animation:rise .2s ease}
+  .foot button{font-size:11px;padding:3px 10px}
+
+  /* 设置 */
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;z-index:9;overflow:auto;backdrop-filter:blur(2px)}
+  .modal.show{display:flex}
+  .sheet{background:#fff;border-radius:20px;box-shadow:0 30px 90px -20px rgba(0,0,0,.35);width:min(720px,100%);padding:26px 30px 22px;animation:rise .22s ease}
+  .sheet h3{font-size:20px;margin-bottom:18px}
+  .group{margin-bottom:22px}
+  .groupTitle{font-size:11px;font-weight:600;color:var(--faint);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+  .row{display:flex;align-items:center;gap:16px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:none}
+  .row .rl{font-size:13.5px}
+  .row .rd{font-size:11px;color:var(--faint);margin-top:2px}
+  .row .rc{margin-left:auto;display:flex;align-items:center;gap:8px}
+  input[type=number],input[type=text]{font:inherit;font-size:13px;border:1px solid var(--line-strong);border-radius:8px;padding:5px 9px;background:#fff;width:96px;text-align:right}
+  input[type=text]{width:200px;text-align:left}
+  input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}
+  .sheetActions{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+  .toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,10px);background:rgba(29,29,31,.92);color:#fff;border-radius:980px;padding:9px 16px;font-size:12px;opacity:0;transition:.22s ease;pointer-events:none;z-index:20;backdrop-filter:blur(8px)}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none!important;transition:none!important}
+    body::before{animation:none;filter:blur(36px)}
+    body[data-collecting="1"]::after{animation:none;opacity:.6;background-position:50% 0}
+  }
+  @media (max-width:1120px){ .grid2{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="titles">
+      <h1>网络体检</h1>
+      <div class="sub" id="hostLine">正在读取本机网络…</div>
+    </div>
+    <div class="grow"></div>
+    <div class="status"><i class="dot" id="statusDot"></i><span id="statusText">启动中</span><span class="conf" id="confBadge"></span></div>
+    <div class="meta">
+      <span id="ifacePill">接口 —</span>
+      <span>下一轮 <b id="nextText">—</b></span>
+    </div>
+    <div class="actions">
+      <button class="primary" id="btnCollect">立即采集</button>
+      <button id="btnPause">暂停</button>
+      <button id="btnCopy">复制诊断包</button>
+      <button id="btnExport">导出</button>
+      <button class="ghost" id="btnSettings">设置</button>
+    </div>
+  </header>
+
+  <section class="card">
+    <h2>全链路 <span class="hint">本机 → 网口 → 网关 → 运营商 → DNS → 应用</span>
+      <button class="iconBtn" id="btnTrace" style="margin-left:auto">逐跳诊断</button>
+    </h2>
+    <div class="chainWrap"><div class="chain" id="chain"></div></div>
+    <div class="chainDetail" id="chainDetail"></div>
+    <div class="hops" id="hops"></div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>分段耗时 <span class="hint">由探针差值估算，未采集段置灰</span></h2>
+      <div class="wf" id="waterfall"></div>
+    </section>
+    <section class="card">
+      <h2>结论</h2>
+      <div id="verdictBox"></div>
+      <div class="chips" id="chips"></div>
+    </section>
+  </div>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>证据</h2>
+      <ol class="evi" id="eviList"></ol>
+    </section>
+    <section class="card">
+      <h2>排障建议 <span class="hint" id="faqCount"></span></h2>
+      <div id="faqBox"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>出口一致性 <span class="hint">只报告不修改</span>
+      <button class="iconBtn" id="btnCopyEgress" style="margin-left:auto">复制</button>
+    </h2>
+    <div id="egressBox"></div>
+  </section>
+
+  <section class="card" id="llmCard">
+    <h2>AI 分析 <span class="hint" id="llmStatus">未检测</span>
+      <button class="iconBtn" id="btnLlmDetect" style="margin-left:auto">拉取模型</button>
+    </h2>
+    <div class="row" style="border-bottom:none;padding:0 0 10px;gap:10px;flex-wrap:wrap">
+      <div class="seg" id="llmMode" style="margin:0">
+        <button data-mode="local" class="active">本地模型</button>
+        <button data-mode="api">LLM API</button>
+      </div>
+      <select id="llmPreset" style="display:none">
+        <option value="">选择服务商…</option>
+        <option value="https://api.openai.com/v1|gpt-4o-mini">OpenAI</option>
+        <option value="https://api.deepseek.com/v1|deepseek-chat">DeepSeek</option>
+        <option value="https://dashscope.aliyuncs.com/compatible-mode/v1|qwen-plus">通义千问</option>
+        <option value="https://api.moonshot.cn/v1|moonshot-v1-8k">Moonshot</option>
+        <option value="https://open.bigmodel.cn/api/paas/v4|glm-4-flash">智谱</option>
+        <option value="https://api.siliconflow.cn/v1|deepseek-ai/DeepSeek-V3">硅基流动</option>
+      </select>
+    </div>
+    <div class="row" style="border-bottom:none;padding:2px 0;gap:8px;flex-wrap:wrap">
+      <input type="text" id="llmBase" placeholder="服务地址" style="flex:1;min-width:220px;text-align:left">
+      <select id="llmModelSelect" style="display:none;min-width:170px"></select>
+      <input type="text" id="llmModelInput" list="llmModelList" placeholder="模型名" style="width:170px;text-align:left">
+      <datalist id="llmModelList"></datalist>
+      <input type="password" id="llmKey" placeholder="API Key" style="display:none;width:180px;text-align:left">
+      <button id="btnLlmSaveKey" style="display:none">保存 Key</button>
+      <button class="ghost" id="btnLlmClearKey" style="display:none">清除</button>
+    </div>
+    <div class="mini" id="llmHint" style="margin:4px 0 8px"></div>
+    <textarea id="llmQuestion" placeholder="可选：向模型追问，例如「这次失败最可能由哪个软件造成？」"></textarea>
+    <div class="row" style="border-bottom:none;padding:8px 0 0;gap:14px;flex-wrap:wrap">
+      <label class="mini"><input type="checkbox" id="llmAuto"> 异常时自动分析</label>
+      <label class="mini"><input type="checkbox" id="llmRedact"> 发送前脱敏</label>
+      <button class="primary" id="btnLlmRun" style="margin-left:auto;padding:5px 14px">分析诊断包</button>
+    </div>
+    <div class="llmOut" id="llmOut"></div>
+  </section>
+
+  <section class="card">
+    <h2>本机路由与隧道 <span class="hint">只读证据：路由 / ARP / utun / VPN / SYN_SENT</span>
+      <button class="iconBtn" id="btnCopyRoute" style="margin-left:auto">复制</button>
+    </h2>
+    <div id="routeBox"></div>
+  </section>
+
+  <section class="card">
+    <div class="seg" id="tabs">
+      <button data-tab="probes" class="active">探针</button>
+      <button data-tab="apps">应用连接</button>
+      <button data-tab="logs">日志报错</button>
+      <button data-tab="events">最近事件</button>
+    </div>
+    <div class="tabBody" id="tabBody"></div>
+  </section>
+
+  <div class="foot">
+    <span id="exportLine">导出目录：—</span>
+    <button class="ghost" id="btnOpenExports">打开导出文件夹</button>
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="sheet">
+    <h3>设置</h3>
+    <div class="group">
+      <div class="groupTitle">采集与告警</div>
+      <div class="row"><div><div class="rl">采集间隔</div><div class="rd">秒，最小 15</div></div><div class="rc"><input type="number" id="cfgInterval" min="15" max="3600" step="5"></div></div>
+      <div class="row"><div><div class="rl">连续异常轮数</div><div class="rd">达到才通知</div></div><div class="rc"><input type="number" id="cfgConsec" min="1" max="10" step="1"></div></div>
+      <div class="row"><div><div class="rl">同类告警去重</div><div class="rd">分钟</div></div><div class="rc"><input type="number" id="cfgDedupe" min="1" max="120" step="1"></div></div>
+    </div>
+    <div class="group">
+      <div class="groupTitle">阈值</div>
+      <div class="row"><div><div class="rl">网关</div><div class="rd">毫秒</div></div><div class="rc"><input type="number" id="cfgGw" min="1" max="5000"></div></div>
+      <div class="row"><div><div class="rl">运营商</div><div class="rd">毫秒</div></div><div class="rc"><input type="number" id="cfgIsp" min="1" max="5000"></div></div>
+      <div class="row"><div><div class="rl">应用</div><div class="rd">毫秒</div></div><div class="rc"><input type="number" id="cfgApp" min="10" max="20000"></div></div>
+      <div class="row"><div><div class="rl">DNS</div><div class="rd">毫秒</div></div><div class="rc"><input type="number" id="cfgDns" min="10" max="20000"></div></div>
+      <div class="row"><div><div class="rl">丢包</div><div class="rd">百分比</div></div><div class="rc"><input type="number" id="cfgLoss" min="1" max="100"></div></div>
+      <div class="row"><div><div class="rl">抖动</div><div class="rd">毫秒</div></div><div class="rc"><input type="number" id="cfgJitter" min="1" max="500"></div></div>
+    </div>
+    <div class="group">
+      <div class="groupTitle">应用与隐私</div>
+      <div class="row"><div><div class="rl">识别应用数</div><div class="rd">5–30</div></div><div class="rc"><input type="number" id="cfgAppLimit" min="5" max="30"></div></div>
+      <div class="row"><div><div class="rl">关注进程</div><div class="rd">逗号分隔，可空</div></div><div class="rc"><input type="text" id="cfgPinned" placeholder="Feishu, Code"></div></div>
+      <div class="row"><div><div class="rl">开机自启</div></div><div class="rc"><input type="checkbox" id="cfgAutoStart"></div></div>
+      <div class="row"><div><div class="rl">复制/导出脱敏</div><div class="rd">IP、MAC、内网域名</div></div><div class="rc"><input type="checkbox" id="cfgRedact"></div></div>
+      <div class="row"><div><div class="rl">出口归属检测</div><div class="rd">请求 ipapi/ipinfo/ip.sb</div></div><div class="rc"><input type="checkbox" id="cfgEgress"></div></div>
+    </div>
+    <div class="sheetActions">
+      <button id="btnCancel">取消</button>
+      <button class="primary" id="btnSave">保存</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

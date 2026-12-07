@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.electron-cache/
+.eb-cache/
+.appdata*/
+build/win/
+*.log
+.DS_Store
+Singleton*

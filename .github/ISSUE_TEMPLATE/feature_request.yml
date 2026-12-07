@@ -1,0 +1,19 @@
+name: 功能建议
+description: 采集能力、判定规则或界面改进
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决什么问题
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议做法
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 可获取的数据
+      description: 说明本机能拿到哪些字段，避免提出无法采集的需求

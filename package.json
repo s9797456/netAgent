@@ -1,0 +1,73 @@
+{
+  "name": "net-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "内网链路体检 · 本机常驻采集代理（自动发现网关/DNS/WiFi、应用连接与日志）",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "collect:once": "node scripts/collect-once.js",
+    "dist:mac": "electron-builder --mac dmg",
+    "dist:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.internal.netagent",
+    "productName": "NetAgent",
+    "files": [
+      "src/**/*",
+      "package.json",
+      "!**/*.map"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.utilities",
+      "identity": null
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false
+    },
+    "dmg": {
+      "title": "NetAgent ${version}"
+    },
+    "electronDist": "node_modules/electron/dist"
+  },
+  "author": {
+    "name": "IT Ops",
+    "email": "it@example.com"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/s9797456/netAgent.git"
+  },
+  "homepage": "https://github.com/s9797456/netAgent#readme",
+  "bugs": {
+    "url": "https://github.com/s9797456/netAgent/issues"
+  },
+  "keywords": [
+    "network",
+    "diagnostics",
+    "electron",
+    "macos",
+    "windows",
+    "troubleshooting",
+    "observability"
+  ]
+}
